@@ -4,7 +4,9 @@
   <img src="https://www.dropbox.com/scl/fi/6r2nx382dr8nzp1sjswb6/Reefshape.png?rlkey=nwfnmovaa2g2rihrmiko9jkan&raw=1" alt="ReefShape Logo" width="400"/>
 </p>
 
-ReefShape is a method for collecting and processing underwater photogrammetry (Large-Area Imaging) data, developed for coral reef monitoring at the <a href="https://www.perryinstitute.org/">Perry Institute for Marine Science</a> by Will Greene and Sam Marshall. Detectable corner markers and scalebars are placed on a plot when it is photographed; this repository holds the software that turns those photos into scaled, georeferenced, time-series-aligned data products in <b>Agisoft Metashape Professional</b>, with almost no manual work:
+ReefShape is a method for collecting and processing underwater photogrammetry (Large-Area Imaging) data, developed for coral reef monitoring at the <a href="https://www.perryinstitute.org/">Perry Institute for Marine Science</a> by Will Greene and Sam Marshall. The in-water method is described <a href="https://dx.doi.org/10.3791/67343">here</a> and essentially includes collecting photos of a plot set up with detectable corner markers and scalebars; this repository is for the ReefShape software that helps turn those photos into scaled, georeferenced, time-series-aligned data products in <b>Agisoft Metashape Professional</b>, with almost no manual work.
+
+What's here:
 
 * **A set of Metashape scripts** (a **ReefShape** menu) that runs the whole pipeline from one dialog: align, scale, georeference, mesh, orthomosaic, DEM, boundary and exports, plus tools for time-series alignment, rugosity and housekeeping.
 * **ReefShape Batch**, a separate program that queues many plots and processes them unattended, several at a time.
@@ -30,18 +32,18 @@ ReefShape is a method for collecting and processing underwater photogrammetry (L
 
 ## Publication and video
 
-The ReefShape method is peer-reviewed and published open-access in the Journal of Visualized Experiments (<a href="https://dx.doi.org/10.3791/67343">article</a>). It includes a full protocol and a 14-minute video, and is the best place to start. A longer <a href="https://docs.google.com/document/d/e/2PACX-1vQRazKwhYxGvmL2b0kGN1Nq9on1qL7MEkPXuC5SPvZqiAmmCvN_ShBfYB7Rc4fBbpEiHhQ5WzZkLUA5/pub">white paper</a> covers the whole process from data collection to analysis.
+The ReefShape method is peer-reviewed and published open-access in the Journal of Visualized Experiments (<a href="https://dx.doi.org/10.3791/67343">article</a>). It includes a full protocol and a 14-minute video, and is the best place to start. A longer but unfinished <a href="https://docs.google.com/document/d/e/2PACX-1vQRazKwhYxGvmL2b0kGN1Nq9on1qL7MEkPXuC5SPvZqiAmmCvN_ShBfYB7Rc4fBbpEiHhQ5WzZkLUA5/pub">white paper</a> covers the whole process from data collection to analysis. Clicking on the thumbnail below takes you to a webinar explaining ReefShape more in-depth.
 
 [![Webinar Thumbnail](https://www.dropbox.com/scl/fi/fqazzf3t70hdx24sebdec/ReefShape-Webinar-Thumbnail.jpg?rlkey=1fx81abbdsc11mocxg7bu7438&raw=1)](http://www.youtube.com/watch?v=N4yzl1FFQcE "ReefShape Webinar")
 
 ## Why ReefShape
 
-Most underwater photogrammetry protocols collect imagery in a similar way and give similar results. ReefShape differs in two small field tweaks that make the processing fully automatic:
+Most underwater photogrammetry protocols collect imagery in a similar way and yield similar results. ReefShape differs in two small field tweaks that make the processing fully automatic:
 
-1. **A simple referencing system.** Auto-detectable corner markers and scalebars, plus a GPS point and depth for each corner (collected with the free Survey123 form), give Metashape everything it needs to scale, orient and locate a model in real-world coordinates. No bubble levels, compass bearings, or manual control points.
+1. **A simple referencing system.** Auto-detectable corner markers and scalebars, plus a GPS point and depth for each corner (collected with the free Survey123 form), give Metashape everything it needs to scale, orient and locate a model in real-world coordinates. No bubble levels, compass bearings, or manual control points. Don't have GPS points? No problem, we have a separate survey for setting up plots with local coordinates.
 2. **Permanent corner markers** let later visits be aligned to the first one automatically, so a repeat visit needs only marker cleaning and photography.
 
-On top of that the scripts provide **one-dialog processing** (about a minute of setup, then hours of unattended work on an ordinary GPU workstation), **analysis-ready exports** for GIS software and <a href="https://github.com/cnr-isti-vclab/TagLab">TagLab</a>, and everything runs **on your own computer**: no uploads, no pay-per-use processing, and every step stays available for you to inspect and correct.
+On top of that the scripts provide **one-dialog processing** (about a minute of setup, then hours of unattended work on a typical PC with a decent graphics card), **analysis-ready exports** for GIS software and <a href="https://github.com/cnr-isti-vclab/TagLab">TagLab</a>, and everything runs **on your own computer**: no uploads, no pay-per-use processing, and every step stays available for you to inspect and correct.
 
 <img src="https://www.dropbox.com/scl/fi/uu7oh76lzm5itfyoe3nmc/SI-4_GeoRef_Example.png?rlkey=iqyvft4j68p8d85zegtk17t0m&raw=1" alt="Metashape Screenshot" width="1000"/>
 <i>A reef plot processed with ReefShape. The reference panel at the left shows the real-world georeferencing, depth and scale information.</i>
@@ -49,7 +51,7 @@ On top of that the scripts provide **one-dialog processing** (about a minute of 
 ## Quick start
 
 1. **Install** Metashape Professional 2.0 or newer, then run `Install ReefShape (PC).bat` or `Install ReefShape (Mac).command` ([details](#installation)). Restart Metashape.
-2. **Prepare two small files**: a [scalebar list](#scalebar-file) (once per survey, or build it with *Tools > Build Scalebar File*) and a [georeferencing file](#georeferencing-file) for the plot.
+2. **Prepare two small files**: a [scalebar list](#scalebar-file) (only needed once assuming you will re-use scalebars between plots, or build it with *Tools > Build Scalebar File*) and a [georeferencing file](#georeferencing-file) for the plot.
 3. **One plot:** open Metashape, choose **ReefShape > Full ReefShape Workflow**, add your photos, point it at the two files, and click **Ok**.
    **Many plots:** open **ReefShape Batch**, use *Scan folder* to build a queue, and click **Run batch**.
 4. **Repeat visit:** use **ReefShape > Align Timepoints** (or the batch's re-photography job) so the new visit lines up with the first, then run the full workflow on it.
@@ -74,27 +76,29 @@ To install by hand, copy the *contents* of `ReefShape_Scripts` (not the folder i
 
 Both locations are hidden by default; type the path into File Explorer or Finder. You can also try a script without installing it via **Tools > Run Script...**, but its menu entry then lasts only until you restart Metashape.
 
-**Dependencies.** A few tools need extra Python packages (ICP alignment: open3d, scipy, numpy; boundary from photos: numpy, shapely; rugosity tools: numpy, rasterio). They are installed automatically, once, the first time a tool needs them, after asking you. No administrator rights are needed, and installs survive Metashape updates.
+**Dependencies.** A few tools need extra Python packages (ICP alignment: open3d, scipy, numpy; boundary from photos: numpy, shapely; rugosity tools: numpy, rasterio). They are installed automatically, once, the first time a tool needs them, after asking you. No administrator rights are needed, and installs persist through Metashape updates.
 
 ### ReefShape Batch
 
-Nothing to install: run `ReefShape_Batch/ReefShape Batch (PC).bat` or `ReefShape Batch (Mac).command`. It uses the Python that ships inside Metashape (on a Mac it finds a Python that can draw windows and tells you if none is available). Metashape Professional must be installed and licensed on the same computer. If it is in an unusual location the app asks you to locate it, or set the `REEFSHAPE_METASHAPE` environment variable. Running the launcher with `--check` prints what it found, which is the first thing to try if it will not start.
+Nothing to install: run `ReefShape_Batch/ReefShape Batch (PC).bat` or `ReefShape Batch (Mac).command`. It uses the Python that ships inside Metashape. Metashape Professional must be installed and licensed on the same computer. Note: If it is in an unusual location the app asks you to locate it, or set the `REEFSHAPE_METASHAPE` environment variable. Running the launcher with `--check` prints what it found, which is the first thing to try if it will not start.
 
-## Processing one plot
+## Processing a plot
 
-Choose **ReefShape > Full ReefShape Workflow**. The dialog is divided into collapsible panels, and any panel whose work is already done in the chunk collapses itself and is marked *Complete*.
+Within Metashape, Choose **ReefShape > Full ReefShape Workflow**. The dialog is divided into collapsible panels, and any panel whose work is already done in the chunk collapses itself and is marked *Complete*.
 
 <img src="https://www.dropbox.com/scl/fi/x2ry4t0gf0z5pzd4awxyp/SI-2_Metashape-Reef-Script.png?rlkey=a6ehs0jxnaq47cb2l9pilzl0e&raw=1" alt="ReefShape Dialog Box" width="600"/>
 <i>The full workflow dialog. Everything needed for the whole pipeline is entered here at once.</i>
 
-| Panel | What you set |
+| Panel | What it does |
 |---|---|
 | **Project Setup** | Create or name the project, add the photo folder, name the chunk (the capture date, `YYYYMMDD`, is filled in for you). Skip it if the project already exists. |
 | **General** | Generic preselection, mesh quality, optional vertex colors, orthomosaic resolution (a custom value or Metashape's default), and where the plot boundary comes from. |
 | **Georeferencing** | Coordinate system, marker target type, the scalebar file, the georeferencing file and its column layout. Choose *No* if the chunk is already referenced or you will reference it by hand. |
 | **Export** | Output folder, processing report, GIS outputs, TagLab outputs, and the legacy TagLab outputs. |
 
-### What the workflow does
+### Processing Workflow
+
+ReefShape drives Metashape through a custom photogrammetry pipeline that's been carefully tailored to meet the needs of underwater photogrammetry. It is NOT the same as just running through the standard processing workflow, and executes many small tweaks that improve results, save time, and help deal with common problems like GCP movement.
 
 <img src="https://www.dropbox.com/scl/fi/fiiu6kzgp6liv1ysumicb/ReefShape-Workflow.png?rlkey=l8esgwdwthnh7wl0qeviqhb2p&raw=1" alt="ReefShape Process" width="800"/>
 
@@ -112,12 +116,12 @@ Choose **ReefShape > Full ReefShape Workflow**. The dialog is divided into colla
 
 Every stage is skipped if its product already exists and the project is saved after each one, so you can run the workflow from any point, interrupt it, or do a step by hand and carry on. To redo a stage, delete its product in Metashape (the mesh, orthomosaic, DEM, an export file...) and run the workflow again.
 
-The workflow also **stops early, cleanly, in two situations** where continuing would waste hours or fail:
+The workflow also **stops early in two situations** where continuing would waste hours or fail:
 
 * With no georeferencing and no markers it stops after the mesh so you can reference, level and scale the model by hand, then re-run to finish.
-* If the chunk has **no scale** (for instance the scalebar targets were not detected), or the scale implies an absurd plot size, it stops before building the DEM and explains what to check. Alignment and the mesh are kept.
+* If the chunk has **no scale** (for instance the scalebar targets were not detected), or the scale implies an unrealistic plot size, it stops before building the DEM and explains what to check. Alignment and the mesh are kept.
 
-Problems that can be known up front are reported before any processing starts: an unsaved project, no photos, or georeferencing turned on without its files.
+Problems that it detects up-front are reported before any processing starts: an unsaved project, no photos, or georeferencing turned on without its files.
 
 ## Repeat visits (time series)
 
@@ -131,7 +135,7 @@ Plots with **permanent corner markers** are aligned to an earlier visit through 
 
 If a target was not detected, place the marker by hand with the right name (for example `target 1`) and run Align Timepoints again.
 
-**No permanent markers?** Use **ReefShape > Tools > Align Timepoints (ICP)**. It matches the two surveys by their surfaces (Iterative Closest Point) with no shared markers needed. For best results pre-align the chunks roughly. In ReefShape Batch, ICP is an option on a re-photography job: the new timepoint is first georeferenced and scaled from its own temporary targets, then matched to the reference chunk after its mesh is built, and the fit quality is recorded with a warning if it looks poor.
+**No permanent markers?** Use **ReefShape > Tools > Align Timepoints (ICP)**. It matches the two surveys by their surfaces (Iterative Closest Point) with no shared markers needed. For best results pre-align the chunks roughly. In ReefShape Batch, ICP is an option on a re-photography job: the new timepoint is first georeferenced and scaled from its own temporary targets, then matched to the reference chunk after its mesh is built, and the fit quality is recorded with a warning if it looks poor. Note that this ICP-based alignment is still a work in progress and doesn't always work perfectly. Using permanent markers is far better.
 
 ## ReefShape Batch
 
@@ -234,7 +238,7 @@ A simple CSV giving each corner marker's location. The format matches the ReefSh
 
 ### Corner markers
 
-ReefShape needs auto-detectable corner markers, permanently installed for time-series monitoring or placed temporarily. We make two kinds: flexible molded PVC pucks, and experimental anti-fouling markers that resist algal growth. Both can be nailed, epoxied or cemented to the substrate. To ask about them or to buy sets, email wgreene@perryinstitute.org.
+ReefShape needs auto-detectable corner markers, permanently installed for time-series monitoring or placed temporarily. We make these out of flexible and super durable PVC that can be easily scraped clean for repeat surveys. We've had them installed for multiple years and they still read great as long as you clean them thoroughly. They can be nailed, epoxied or cemented to the substrate. To ask about them or to buy sets, email me at wgreene@perryinstitute.org.
 
 <p align="center">
   <img src="https://www.dropbox.com/scl/fi/7w4gp8xrdimjvxeoyzbol/Markers.png?rlkey=rhzm5iduonyqw2mp039w82hhn&raw=1" alt="Corner Markers" width="400"/>
