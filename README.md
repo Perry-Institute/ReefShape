@@ -145,6 +145,8 @@ Plots with **permanent corner markers** are aligned to an earlier visit through 
 
 If a target was not detected, place the marker by hand with the right name (for example `target 1`) and run Align Timepoints again.
 
+**Exporting the time series.** Once the timepoints are processed, **ReefShape > Tools > Export Multitemporal Data** exports any set of them together: every timepoint at the same resolution and over the same extent, so they line up pixel for pixel, plus one TagLab project that opens with all of them loaded in date order.
+
 **No permanent markers?** Use **ReefShape > Tools > Align Timepoints (ICP)**. It matches the two surveys by their surfaces (Iterative Closest Point) with no shared markers needed. For best results pre-align the chunks roughly. In ReefShape Batch, ICP is an option on a re-photography job: the new timepoint is first georeferenced and scaled from its own temporary targets, then matched to the reference chunk after its mesh is built, and the fit quality is recorded with a warning if it looks poor. Note that this ICP-based alignment is still a work in progress and doesn't always work perfectly. Using permanent markers is far better.
 
 ## ReefShape Batch
@@ -215,6 +217,7 @@ All scripts install into the **ReefShape** menu in Metashape. The numeric prefix
 | **Gridded Rugosity (Exact)** | `12_gridded_rugosity_clip.py` | The same product, but each cell is measured by clipping a copy of the mesh to it, which matches a manual clip-and-measure check exactly. Slower (minutes to tens of minutes). |
 | **Compare Rugosity** | `13_compare_rugosity.py` | The fractional change in rugosity between two timepoints, cell by cell. Both chunks need rugosity rasters on the same grid (same cell size and boundary). |
 | **Export Compressed DEM** | `14_export_compressed_dem.py` | Metashape's Export DEM dialog with LZW compression switched on, for far smaller files. |
+| **Export Multitemporal Data** | `15_export_multitemporal.py` | Exports several timepoints at once (report, GIS outputs, TagLab and legacy TagLab outputs) at one resolution and over one shared extent, so every timepoint lines up pixel for pixel, and writes **one TagLab project holding all the selected timepoints** in date order. Defaults to a 0.5 mm orthomosaic and 2 mm DEM. Warns if the timepoints' boundaries differ (use Copy Boundary first). |
 | **Compact Project** | `16_compact_project.py` | Shrinks a finished project for storage. Lists every timepoint with what it holds and how much space it takes, then, for the ones you tick, removes key points, depth maps and orthophotos, replaces DEMs finer than 2 mm with 2 mm copies, and deletes leftover files that nothing references. Orthomosaics, meshes and point clouds are kept. Replaces Clean Project ([details](#archiving-a-finished-project)). |
 
 `ui_components.py` and the `reefshape_modules` folder are shared code, not tools. They must stay in the same folder as the scripts. `reefshape_modules` holds the processing core used by both the menu scripts and ReefShape Batch, so the two cannot drift apart.

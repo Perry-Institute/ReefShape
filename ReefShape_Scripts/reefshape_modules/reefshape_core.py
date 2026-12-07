@@ -1101,31 +1101,22 @@ def _taglab_path(path):
     return os.path.abspath(path).replace(os.sep, "/")
 
 
-def write_taglab_project(taglab_dir, project_name, chunk, ortho_path,
-                         dem_path, ortho_resolution):
-    """Write a TagLab project (.json) describing this timepoint.
+def taglab_image_entry(chunk, ortho_path, dem_path, ortho_resolution,
+                       image_id=None):
+    """One map ("image") of a TagLab project: an orthomosaic with its DEM.
 
-    Written for every plot, re-photography or not. A single-timepoint project
-    opens directly in TagLab, and a revisit can be appended onto an existing
-    project from inside TagLab -- which is a better division of labour than
-    trying to merge annotation projects from out here, where we cannot see
-    what the user has already annotated.
-
-    The schema mirrors a project saved by TagLab itself; empty collections are
-    written as TagLab writes them so the file loads without complaint.
+    `image_id` defaults to the chunk label. It must be unique within a project,
+    so a caller putting several timepoints in one project passes its own when
+    two chunks share a label.
     """
     label = chunk.label or "timepoint"
-    json_path = os.path.join(
-        taglab_dir, safe_filename("{}_{}".format(project_name, label)) + ".json")
-
     width, height = read_tiff_size(ortho_path)
 
     # TagLab works in millimetres per pixel; the workflow works in metres.
-    # Prefer the orthomosaic's actual resolution over the requested one, which
-    # is 0 when Metashape was left to choose.
+    # Prefer the requested resolution, falling back to the orthomosaic's own
+    # when Metashape was left to choose (0).
     resolution_m = ortho_resolution or (
         chunk.orthomosaic.resolution if chunk.orthomosaic else 0.0)
-    px_to_mm = "{:g}".format(resolution_m * 1000.0)
 
     # TagLab wants an ISO date; the ReefShape convention makes the chunk label
     # the capture date already.
@@ -1135,33 +1126,44 @@ def write_taglab_project(taglab_dir, project_name, chunk, ortho_path,
         acquisition_date = ""
 
     ortho = _taglab_path(ortho_path)
+    return {
+        "rect": [0.0, 0.0, 0.0, 0.0],
+        "map_px_to_mm_factor": "{:g}".format(resolution_m * 1000.0),
+        "width": width,
+        "height": height,
+        "annotations": {"regions": [], "points": []},
+        "layers": [],
+        "channels": [
+            {"filename": ortho, "type": "RGB"},
+            {"filename": _taglab_path(dem_path), "type": "DEM"},
+        ],
+        "id": image_id or label,
+        "name": image_id or label,
+        "workspace": [],
+        "export_dataset_area": [],
+        "acquisition_date": acquisition_date,
+        # The orthomosaic carries the georeferencing TagLab reads; the DEM is
+        # at a different resolution, so the two no longer share one grid.
+        "georef_filename": ortho,
+        "metadata": {},
+        "sampling_areas": [],
+        "grid": None,
+    }
+
+
+def write_taglab_project_file(json_path, images):
+    """Write a TagLab project (.json) holding `images` (see taglab_image_entry).
+
+    The schema mirrors a project saved by TagLab itself; empty collections are
+    written as TagLab writes them so the file loads without complaint. With
+    several images, TagLab shows them as timepoints of one project and
+    compares them once correspondences are computed inside TagLab.
+    """
     project = {
         "filename": _taglab_path(json_path),
         "working_area": None,
         "working_area_angle": 0.0,
-        "images": [
-            {
-                "rect": [0.0, 0.0, 0.0, 0.0],
-                "map_px_to_mm_factor": px_to_mm,
-                "width": width,
-                "height": height,
-                "annotations": {"regions": [], "points": []},
-                "layers": [],
-                "channels": [
-                    {"filename": ortho, "type": "RGB"},
-                    {"filename": _taglab_path(dem_path), "type": "DEM"},
-                ],
-                "id": label,
-                "name": label,
-                "workspace": [],
-                "export_dataset_area": [],
-                "acquisition_date": acquisition_date,
-                "georef_filename": ortho,
-                "metadata": {},
-                "sampling_areas": [],
-                "grid": None,
-            }
-        ],
+        "images": images,
         "correspondences": {},
         "genet": {},
         "region_attributes": {"name": "", "description": "", "data": []},
@@ -1177,6 +1179,22 @@ def write_taglab_project(taglab_dir, project_name, chunk, ortho_path,
     return json_path
 
 
+def write_taglab_project(taglab_dir, project_name, chunk, ortho_path,
+                         dem_path, ortho_resolution):
+    """Write a single-timepoint TagLab project for `chunk`. Returns its path.
+
+    Written for every plot by the full workflow. A revisit can be appended onto
+    an existing project from inside TagLab, or several timepoints exported
+    together with Export Multitemporal Data, which writes one project holding
+    them all.
+    """
+    label = chunk.label or "timepoint"
+    json_path = os.path.join(
+        taglab_dir, safe_filename("{}_{}".format(project_name, label)) + ".json")
+    return write_taglab_project_file(json_path, [taglab_image_entry(
+        chunk, ortho_path, dem_path, ortho_resolution)])
+
+
 # Unmodified TagLab refuses images larger than this on either side, and
 # refuses JPEG-compressed ones. The legacy export works within both limits.
 TAGLAB_LEGACY_BLOCK_PX = 32767
@@ -1184,7 +1202,7 @@ TAGLAB_LEGACY_FOLDER = "taglab_outputs_legacy"
 
 
 def export_taglab_legacy_products(chunk, output_dir, project_name,
-                                  ortho_resolution, lzw, reporter):
+                                  ortho_resolution, lzw, reporter, region=None):
     """Write the orthomosaic and DEM in the form unmodified TagLab accepts.
 
     The standard TagLab export relies on a modified TagLab that takes large,
@@ -1207,6 +1225,10 @@ def export_taglab_legacy_products(chunk, output_dir, project_name,
     No TagLab project file is written: the output is a set of blocks, not one
     image, so there is no single map to describe.
 
+    `region` (a Metashape.BBox in the chunk's coordinate system) fixes the
+    extent, so several timepoints exported with the same region share one
+    pixel grid and their blocks line up.
+
     Returns the output folder.
     """
     legacy_dir = os.path.join(output_dir, TAGLAB_LEGACY_FOLDER)
@@ -1222,6 +1244,8 @@ def export_taglab_legacy_products(chunk, output_dir, project_name,
         save_scheme=False, save_alpha=True, image_description="",
         network_links=True, global_profile=False, min_zoom_level=-1,
         max_zoom_level=-1, white_background=True, clip_to_boundary=True)
+    if region is not None:
+        common["region"] = region
 
     chunk.exportRaster(
         path=os.path.join(legacy_dir, stem + ".tif"),
@@ -1465,6 +1489,30 @@ def export_atomically(path, export):
         pass
     export(partial)
     os.replace(partial, path)
+
+
+def compression_presets():
+    """(jpg, lzw): the TIFF compression every ReefShape export uses.
+
+    JPEG at quality 90 for orthomosaics. Tiled rather than stripped: libtiff
+    caps JPEG-compressed strips at 65500 px, which reef-plot orthomosaics
+    routinely exceed, while tiled JPEG compresses each internal tile on its
+    own. GIS software reads both identically.
+
+    LZW for DEMs, which hold float elevations that JPEG would corrupt.
+    """
+    jpg = Metashape.ImageCompression()
+    jpg.tiff_compression = Metashape.ImageCompression.TiffCompressionJPEG
+    jpg.jpeg_quality = 90
+    jpg.tiff_big = True
+    jpg.tiff_overviews = True
+    jpg.tiff_tiled = True
+
+    lzw = Metashape.ImageCompression()
+    lzw.tiff_compression = Metashape.ImageCompression.TiffCompressionLZW
+    lzw.tiff_big = True
+    lzw.tiff_overviews = True
+    return jpg, lzw
 
 
 def update_and_save(doc, reporter):
@@ -1921,21 +1969,7 @@ def run_workflow(doc, chunk, settings, reporter=None, on_mesh_complete=None):
                 "Everything up to here is saved; fix the location and run "
                 "again.".format(output_dir, exc))
 
-    jpg = Metashape.ImageCompression()
-    jpg.tiff_compression = Metashape.ImageCompression.TiffCompressionJPEG
-    jpg.jpeg_quality = 90
-    jpg.tiff_big = True
-    jpg.tiff_overviews = True
-    # Tiled rather than stripped: libtiff caps JPEG-compressed strips at
-    # 65500 px, which reef-plot orthomosaics routinely exceed. Tiled JPEG
-    # compresses each internal tile independently, so the limit doesn't
-    # apply. GIS software reads both identically.
-    jpg.tiff_tiled = True
-
-    lzw = Metashape.ImageCompression()
-    lzw.tiff_compression = Metashape.ImageCompression.TiffCompressionLZW
-    lzw.tiff_big = True
-    lzw.tiff_overviews = True
+    jpg, lzw = compression_presets()
 
     if settings.export_report:
         report_path = os.path.join(
@@ -2074,6 +2108,327 @@ def run_workflow(doc, chunk, settings, reporter=None, on_mesh_complete=None):
     for warning in warnings:
         reporter.warn(warning)
 
+    return WorkflowResult(COMPLETED, warnings, outputs)
+
+
+# --------------------------------------------------------------------------
+# Multitemporal export
+# --------------------------------------------------------------------------
+
+MULTITEMPORAL_ORTHO_RESOLUTION = 0.0005
+MULTITEMPORAL_DEM_RESOLUTION = 0.002
+TAGLAB_FOLDER = "taglab_outputs"
+# Boundaries further apart than this (metres) are treated as different, so the
+# timepoints would not cover the same ground.
+BOUNDARY_MATCH_TOLERANCE_M = 0.01
+METRES_PER_DEGREE = 111320.0
+
+
+def _is_geographic(crs):
+    """True for a latitude/longitude system, whose units are degrees."""
+    wkt = crs.wkt if crs is not None else ""
+    return "GEOGCS" in wkt and "PROJCS" not in wkt and "LOCAL_CS" not in wkt
+
+
+def _transform_xy(x, y, source, target):
+    if source is None or target is None or source.wkt == target.wkt:
+        return x, y
+    point = Metashape.CoordinateSystem.transform(
+        Metashape.Vector([x, y, 0.0]), source, target)
+    return point.x, point.y
+
+
+def union_bounds(boxes):
+    """The (min_x, min_y, max_x, max_y) box covering every box in `boxes`."""
+    boxes = [box for box in boxes if box]
+    if not boxes:
+        return None
+    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+
+def boundary_bounds(chunk, crs):
+    """Extent of the chunk's outer boundary in `crs`, or None without one."""
+    shape = find_outer_boundary(chunk)
+    if shape is None:
+        return None
+    source = chunk.shapes.crs or chunk.crs
+    xs, ys = [], []
+    for ring in shape.geometry.coordinates:
+        for vertex in ring:
+            x, y = _transform_xy(vertex.x, vertex.y, source, crs)
+            xs.append(x)
+            ys.append(y)
+    if not xs:
+        return None
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def raster_bounds(chunk, crs):
+    """Extent covering the chunk's orthomosaic and DEM, in `crs`."""
+    boxes = []
+    for raster in (chunk.orthomosaic, chunk.elevation):
+        if raster is None:
+            continue
+        source = getattr(raster, "crs", None) or chunk.crs
+        corners = [_transform_xy(x, y, source, crs) for x, y in (
+            (raster.left, raster.bottom), (raster.right, raster.top),
+            (raster.left, raster.top), (raster.right, raster.bottom))]
+        boxes.append((min(c[0] for c in corners), min(c[1] for c in corners),
+                      max(c[0] for c in corners), max(c[1] for c in corners)))
+    return union_bounds(boxes)
+
+
+def bounds_region(bounds):
+    """A Metashape.BBox for exportRaster's `region` from a bounds tuple."""
+    if bounds is None:
+        return None
+    return Metashape.BBox(Metashape.Vector([bounds[0], bounds[1]]),
+                          Metashape.Vector([bounds[2], bounds[3]]))
+
+
+def mismatched_boundaries(chunks, crs):
+    """Labels of chunks whose boundary is not the same as the first one's.
+
+    Compared by extent, which is enough to tell a boundary copied across with
+    Copy Boundary (identical) from one drawn or derived separately. Chunks
+    without a boundary are ignored here; the caller reports them separately.
+    """
+    tolerance = BOUNDARY_MATCH_TOLERANCE_M
+    if _is_geographic(crs):
+        tolerance /= METRES_PER_DEGREE
+    reference, different = None, []
+    for chunk in chunks:
+        bounds = boundary_bounds(chunk, crs)
+        if bounds is None:
+            continue
+        if reference is None:
+            reference = bounds
+        elif any(abs(a - b) > tolerance for a, b in zip(bounds, reference)):
+            different.append(chunk.label)
+    return different
+
+
+def order_timepoints(chunks):
+    """Chunks in date order when every label is a YYYYMMDD date, else as given."""
+    try:
+        dates = [datetime.strptime(chunk.label, "%Y%m%d") for chunk in chunks]
+    except (TypeError, ValueError):
+        return list(chunks)
+    return [chunk for _date, chunk in sorted(zip(dates, chunks),
+                                             key=lambda pair: pair[0])]
+
+
+def multitemporal_targets(chunks, output_dir, project_name, export_report,
+                          export_gis, export_taglab, export_taglab_legacy):
+    """Files and folders an export would write, for warning about overwrites."""
+    paths = []
+    for chunk in chunks:
+        stem = output_stem(project_name, chunk)
+        if export_report:
+            paths.append(os.path.join(output_dir, stem + ".pdf"))
+        if export_gis:
+            paths += [os.path.join(output_dir, stem + ".tif"),
+                      os.path.join(output_dir, stem + "_DEM.tif")]
+        if export_taglab:
+            paths += [os.path.join(output_dir, TAGLAB_FOLDER, stem + ".tif"),
+                      os.path.join(output_dir, TAGLAB_FOLDER, stem + "_DEM.tif")]
+        if export_taglab_legacy:
+            paths.append(os.path.join(output_dir, TAGLAB_LEGACY_FOLDER,
+                                      stem + ".tif"))
+    return paths
+
+
+def _export_raster(chunk, path, source, resolution, compression, clip, region,
+                   reporter, title, nodata=None):
+    kwargs = dict(
+        resolution=resolution, source_data=source, split_in_blocks=False,
+        image_compression=compression, save_kml=False, save_world=False,
+        save_scheme=False, save_alpha=True, image_description="",
+        network_links=True, global_profile=False, min_zoom_level=-1,
+        max_zoom_level=-1, white_background=True, clip_to_boundary=clip,
+        title=title, description="Generated by Agisoft Metashape with ReefShape",
+        progress=reporter.progress_callback())
+    if nodata is not None:
+        kwargs["nodata_value"] = nodata
+    if region is not None:
+        kwargs["region"] = region
+    export_atomically(path, lambda target: chunk.exportRaster(path=target, **kwargs))
+
+
+def export_multitemporal(doc, chunks, output_dir,
+                         ortho_resolution=MULTITEMPORAL_ORTHO_RESOLUTION,
+                         dem_resolution=MULTITEMPORAL_DEM_RESOLUTION,
+                         export_report=False, export_gis=True,
+                         export_taglab=True, export_taglab_legacy=False,
+                         project_name=None, reporter=None):
+    """Export several timepoints on one shared pixel grid.
+
+    The products are the full workflow's exports, but every chunk is written
+    at the same resolution and over the same extent. That is what makes them
+    line up: given an extent, Metashape starts the raster exactly at its
+    corner, so chunks exported separately (each over its own extent) land a
+    fraction of a pixel apart, while chunks exported over one shared extent
+    share every pixel boundary. The GIS products share the union of the
+    chunks' orthomosaic and DEM extents; the TagLab products share the union of
+    their boundaries, so every TagLab map has the same size.
+
+    TagLab outputs need a boundary to clip to; a chunk without one is exported
+    for GIS only and reported. When TagLab outputs are wanted for more than one
+    chunk, a single TagLab project holding every timepoint, in date order, is
+    written as `<project>_multitemporal.json`.
+
+    Existing files are replaced. Returns a WorkflowResult.
+    """
+    reporter = reporter or Reporter()
+    warnings, outputs = [], []
+
+    chunks = list(chunks)
+    if not chunks:
+        raise WorkflowError("Choose at least one chunk to export.")
+    if not (export_report or export_gis or export_taglab or export_taglab_legacy):
+        raise WorkflowError("Choose at least one kind of output.")
+    if ortho_resolution <= 0 or dem_resolution <= 0:
+        raise WorkflowError("The orthomosaic and DEM resolutions must be "
+                            "greater than zero.")
+    no_ortho = [c.label for c in chunks if c.orthomosaic is None]
+    if no_ortho:
+        raise WorkflowError("These chunks have no orthomosaic to export: "
+                            "{}.".format(", ".join(no_ortho)))
+    no_dem = [c.label for c in chunks if c.elevation is None]
+    if no_dem and (export_gis or export_taglab or export_taglab_legacy):
+        raise WorkflowError("These chunks have no DEM to export: "
+                            "{}.".format(", ".join(no_dem)))
+    crs = chunks[0].crs
+    other = [c.label for c in chunks[1:]
+             if (c.crs.wkt if c.crs else "") != (crs.wkt if crs else "")]
+    if other:
+        raise WorkflowError(
+            "The selected chunks are not all in the same coordinate system "
+            "({} differ from {}), so they cannot share a pixel grid.".format(
+                ", ".join(other), chunks[0].label))
+
+    project_name = project_name or os.path.splitext(
+        os.path.basename(doc.path or ""))[0] or "project"
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+    except OSError as exc:
+        raise WorkflowError("The output folder could not be created or "
+                            "reached ({}): {}".format(output_dir, exc))
+
+    chunks = order_timepoints(chunks)
+    wants_taglab = export_taglab or export_taglab_legacy
+    clipped = [c for c in chunks if find_outer_boundary(c) is not None]
+    unclipped = [c.label for c in chunks if find_outer_boundary(c) is None]
+    if wants_taglab and unclipped:
+        warnings.append(
+            "No TagLab outputs for {}: there is no plot boundary to clip to. "
+            "Copy one across with Copy Boundary and export again.".format(
+                ", ".join(unclipped)))
+    if wants_taglab:
+        different = mismatched_boundaries(clipped, crs)
+        if different:
+            warnings.append(
+                "The plot boundary of {} differs from {}'s, so their TagLab "
+                "maps cover different ground. Use Copy Boundary to give every "
+                "timepoint the same boundary.".format(
+                    ", ".join(different), clipped[0].label))
+
+    gis_region = bounds_region(union_bounds(
+        [raster_bounds(c, crs) for c in chunks])) if export_gis else None
+    taglab_region = bounds_region(union_bounds(
+        [boundary_bounds(c, crs) for c in clipped])) if wants_taglab else None
+
+    jpg, lzw = compression_presets()
+    taglab_dir = os.path.join(output_dir, TAGLAB_FOLDER)
+    images, ids = [], set()
+    total = len(chunks)
+
+    for index, chunk in enumerate(chunks, 1):
+        stem = output_stem(project_name, chunk)
+        reporter.info("Timepoint {} of {}: {}".format(index, total, chunk.label))
+
+        if export_report:
+            reporter.step("{}: report".format(chunk.label), index, total)
+            path = os.path.join(output_dir, stem + ".pdf")
+            export_atomically(path, lambda target: _export_report(
+                chunk, target, project_name, reporter))
+            outputs.append(path)
+
+        if export_gis:
+            reporter.step("{}: orthomosaic".format(chunk.label), index, total)
+            path = os.path.join(output_dir, stem + ".tif")
+            _export_raster(chunk, path, Metashape.OrthomosaicData,
+                           ortho_resolution, jpg, False, gis_region, reporter,
+                           "Orthomosaic")
+            outputs.append(path)
+
+            reporter.step("{}: DEM".format(chunk.label), index, total)
+            path = os.path.join(output_dir, stem + "_DEM.tif")
+            _export_raster(chunk, path, Metashape.ElevationData,
+                           dem_resolution, lzw, False, gis_region, reporter,
+                           "DEM", nodata=-5)
+            outputs.append(path)
+
+            if chunk in clipped:
+                shape_dir = os.path.join(output_dir, stem + "_boundary")
+                os.makedirs(shape_dir, exist_ok=True)
+                path = os.path.join(shape_dir, stem + "_boundary.shp")
+                chunk.exportShapes(
+                    path=path, save_points=False, save_polylines=False,
+                    save_polygons=True, format=Metashape.ShapesFormatSHP,
+                    polygons_as_polylines=False, save_labels=True,
+                    save_attributes=True)
+                outputs.append(path)
+
+        if chunk not in clipped:
+            continue
+
+        if export_taglab:
+            os.makedirs(taglab_dir, exist_ok=True)
+            reporter.step("{}: TagLab orthomosaic".format(chunk.label), index, total)
+            ortho_path = os.path.join(taglab_dir, stem + ".tif")
+            _export_raster(chunk, ortho_path, Metashape.OrthomosaicData,
+                           ortho_resolution, jpg, True, taglab_region, reporter,
+                           "Orthomosaic")
+            reporter.step("{}: TagLab DEM".format(chunk.label), index, total)
+            dem_path = os.path.join(taglab_dir, stem + "_DEM.tif")
+            _export_raster(chunk, dem_path, Metashape.ElevationData,
+                           dem_resolution, lzw, True, taglab_region, reporter,
+                           "DEM", nodata=-5)
+            outputs += [ortho_path, dem_path]
+
+            image_id = chunk.label or "timepoint"
+            suffix = 2
+            while image_id in ids:
+                image_id = "{} ({})".format(chunk.label, suffix)
+                suffix += 1
+            ids.add(image_id)
+            images.append(taglab_image_entry(chunk, ortho_path, dem_path,
+                                             ortho_resolution, image_id))
+
+        if export_taglab_legacy:
+            reporter.step("{}: TagLab outputs (legacy)".format(chunk.label),
+                          index, total)
+            legacy_dir = export_taglab_legacy_products(
+                chunk, output_dir, project_name, ortho_resolution, lzw,
+                reporter, region=taglab_region)
+            if legacy_dir not in outputs:
+                outputs.append(legacy_dir)
+
+    if images:
+        if len(images) == 1:
+            name = "{}_{}".format(project_name, images[0]["id"])
+        else:
+            name = "{}_multitemporal".format(project_name)
+        json_path = os.path.join(taglab_dir, safe_filename(name) + ".json")
+        write_taglab_project_file(json_path, images)
+        outputs.append(json_path)
+        reporter.info("  TagLab project with {} timepoint(s): {}".format(
+            len(images), json_path))
+
+    for warning in warnings:
+        reporter.warn(warning)
     return WorkflowResult(COMPLETED, warnings, outputs)
 
 
