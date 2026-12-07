@@ -1,6 +1,6 @@
 # 🪸 CHANGELOG – ReefShape
 
-## [Unreleased] – after v1.3
+## [v1.4] – December 2026
 
 ### ✨ New
 ✅ **ReefShape Batch**: a standalone program for processing many plots in one queue, with new-plot and re-photography jobs (marker or ICP alignment), settings templates, folder scanning, several jobs at once, live progress and logs, retry from the last completed stage, and `.rsbatch` files. See the README.

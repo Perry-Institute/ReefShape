@@ -12,7 +12,7 @@ What's here:
 * **ReefShape Batch**, a separate program that queues many plots and processes them unattended, several at a time.
 * **Field resources**: a data collection cheat sheet and example scalebar and georeferencing files.
 
-> **What's new.** ReefShape v1.3 added Metashape 2.3 support. Since then: the **ReefShape Batch** processor, a shared processing core, boundaries from the convex hull of the corner markers, TagLab project files and a **legacy TagLab export**, smarter DEM/orthomosaic resolution handling, protection against **scalebar targets that move during a dive**, resumable exports, and a broad reliability pass over every dialog and script. See the [full changelog](CHANGELOG.md).
+> **What's new in v1.4.** The **ReefShape Batch** processor for queuing many plots; new tools to **export a time series on one pixel grid** with a single TagLab project, **compact a finished project** for storage, and **copy a boundary to every timepoint at once**; boundaries from the convex hull of the corner markers, TagLab project files and a **legacy TagLab export**; smarter DEM/orthomosaic resolution handling; protection against **scalebar targets that move during a dive**; resumable exports; a shared processing core; and a broad reliability pass over every dialog and script. v1.3 added Metashape 2.3 support. See the [full changelog](CHANGELOG.md).
 
 **Contents**
 [Publication and video](#publication-and-video) ·

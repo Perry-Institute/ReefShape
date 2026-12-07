@@ -44,7 +44,7 @@ from datetime import datetime
 import Metashape
 
 
-REEFSHAPE_VERSION = "1.3"
+REEFSHAPE_VERSION = "1.4"
 
 # Camera alignment accuracy. 1 == "High" in the GUI.
 ALIGN_QUALITY = 1
