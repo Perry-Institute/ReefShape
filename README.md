@@ -123,6 +123,16 @@ The workflow also **stops early in two situations** where continuing would waste
 
 Problems that it detects up-front are reported before any processing starts: an unsaved project, no photos, or georeferencing turned on without its files.
 
+### Archiving a finished project
+
+The workflow already drops key points, depth maps and orthophotos from the chunk it processed. **ReefShape > Tools > Compact Project** goes further, across every timepoint in the project, and is worth running before a project goes into long-term storage. It opens with a table of the timepoints showing, for each, the size of its key points, depth maps and orthophotos, any DEM finer than 2 mm, and any unreferenced files, plus an estimate of the space each would free. Tick the timepoints and the kinds of data to remove, and press **Compact**.
+
+* **Fine DEMs** are resampled to 2 mm (or the resolution you set) with Metashape's Transform DEM, keeping their full extent and coordinate system. The new DEM is checked against the original by sampling heights, and only then is the fine one deleted. If the copy does not match, the original is kept. Transform DEM fits a whole number of pixels into the extent, so the result can read 2.0003 mm rather than exactly 2 mm.
+* **Unreferenced files** are folders in the project's `.files` folder that no part of the project points to any more, typically left by interrupted or replaced builds. Metashape can never load them, so deleting them cannot change the project.
+* **Duplicated chunks are protected.** A chunk made with Duplicate Chunk shares its DEM with the chunk it came from instead of copying it, and Metashape deletes shared data when either chunk removes its DEM. Compact Project reads the project's files first and keeps anything another timepoint still uses, unless that timepoint is being compacted in the same run; the table marks such DEMs as *shared*.
+
+The project is saved first and again at the end, and the removal cannot be undone, so run it once you are happy with the exported products.
+
 ## Repeat visits (time series)
 
 Plots with **permanent corner markers** are aligned to an earlier visit through those markers.
@@ -205,7 +215,7 @@ All scripts install into the **ReefShape** menu in Metashape. The numeric prefix
 | **Gridded Rugosity (Exact)** | `12_gridded_rugosity_clip.py` | The same product, but each cell is measured by clipping a copy of the mesh to it, which matches a manual clip-and-measure check exactly. Slower (minutes to tens of minutes). |
 | **Compare Rugosity** | `13_compare_rugosity.py` | The fractional change in rugosity between two timepoints, cell by cell. Both chunks need rugosity rasters on the same grid (same cell size and boundary). |
 | **Export Compressed DEM** | `14_export_compressed_dem.py` | Metashape's Export DEM dialog with LZW compression switched on, for far smaller files. |
-| **Clean Project** | `15_clean_project.py` | Deletes key points, depth maps and orthophotos from the current chunk to shrink the project for long-term storage. Run it once you are happy with the products. |
+| **Compact Project** | `16_compact_project.py` | Shrinks a finished project for storage. Lists every timepoint with what it holds and how much space it takes, then, for the ones you tick, removes key points, depth maps and orthophotos, replaces DEMs finer than 2 mm with 2 mm copies, and deletes leftover files that nothing references. Orthomosaics, meshes and point clouds are kept. Replaces Clean Project ([details](#archiving-a-finished-project)). |
 
 `ui_components.py` and the `reefshape_modules` folder are shared code, not tools. They must stay in the same folder as the scripts. `reefshape_modules` holds the processing core used by both the menu scripts and ReefShape Batch, so the two cannot drift apart.
 

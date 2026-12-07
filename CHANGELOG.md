@@ -8,11 +8,12 @@
 ✅ **Boundary from the convex hull of the georeferenced markers**, with options for photo coverage or no boundary (which disables TagLab outputs); `Create Boundary from Markers` now has a marker list and plan view.
 ✅ **TagLab outputs (legacy)** for unmodified TagLab, and a TagLab project file for the modified version.
 ✅ **New tools**: Export Compressed DEM, Build Scalebar File.
+✅ **Compact Project** (`16`, replaces Clean Project): a dialog listing every timepoint with the size of its key points, depth maps, orthophotos, fine DEMs and unreferenced files. For the ticked timepoints it removes the first three, replaces DEMs finer than 2 mm with 2 mm copies (made with Transform DEM at full extent, and checked against the original before the fine DEM is deleted), and deletes folders in `.files` that no manifest references. It refuses to remove data another timepoint still uses: a duplicated chunk's DEM points at the original's tiles, and Metashape deletes them when the original's DEM is removed, breaking the copy.
 ✅ **Default resolution** builds the orthomosaic from the mesh and then the DEM at its own default; a custom resolution stores the DEM at four times the orthomosaic's cell size, and the full-resolution DEM is now actually deleted.
 
 ✅ **Scalebar targets that moved during the survey no longer bend the scale**: projections with a pixel error over 10 px are removed from scalebar targets before the mesh is built (with a check that each bar keeps at least three good photos per end and three showing both ends), with a fallback that loosens the accuracy of a bar that cannot be trusted instead of removing it.
 
-✅ **Scripts renumbered to match the menu and README order**: Build Scalebar File is now `06`, Create Boundary from Markers `07`, Copy Boundary `09`, Calculate Surface Area Ratio `10`, and Clean Project `15`. Menu labels are unchanged, and the installers remove the old file names automatically.
+✅ **Scripts renumbered to match the menu and README order**: Build Scalebar File is now `06`, Create Boundary from Markers `07`, Copy Boundary `09`, and Calculate Surface Area Ratio `10`. Menu labels are unchanged, and the installers remove the old file names automatically.
 
 ### 🐛 Bug fixes (production-readiness pass)
 ✅ **Create New in Project Setup could overwrite the project with an empty chunk**: the dialog kept working on a scratch document after Create New. It now follows the document Metashape has open, and uses the new project's name for output files.
